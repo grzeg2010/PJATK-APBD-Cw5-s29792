@@ -1,4 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using PJATK_APBD_Cw5_s29792.DTOs;
+using PJATK_APBD_Cw5_s29792.Enums;
 using PJATK_APBD_Cw5_s29792.Services;
 
 namespace PJATK_APBD_Cw5_s29792.Controllers;
@@ -12,21 +14,36 @@ public class PatientsController(IPatientService service) : ControllerBase
     {
         return Ok(await service.GetAllAsync(search, cancellationToken));
     }
+    
+    [HttpGet("{pesel}")]
+    public async Task<IActionResult> GetByPesel(string pesel, CancellationToken cancellationToken)
+    {
+        var patient = await service.GetByPeselAsync(pesel, cancellationToken);
+
+        if (patient is null)
+            return NotFound($"Nie znaleziono pacjenta o numerze PESEL '{pesel}'.");
+
+        return Ok(patient);
+    }
+
+    [HttpPost("{pesel}/bedassignments")]
+    public async Task<IActionResult> Add(string pesel, [FromBody] CreateBedAssignmentRequest request, CancellationToken cancellationToken)
+    {
+        var result = await service.AddAsync(pesel, request, cancellationToken);
+        return result.Error switch
+        {
+            AssignBedError.InvalidDateRange =>
+                BadRequest($"Data zakończenia ({request.To}) musi być późniejsza niż data rozpoczęcia ({request.From})."),
+            AssignBedError.PatientNotFound =>
+                NotFound($"Nie znaleziono pacjenta o numerze PESEL '{pesel}'."),
+            AssignBedError.WardNotFound =>
+                NotFound($"Nie znaleziono oddziału o nazwie '{request.Ward}'."),
+            AssignBedError.BedTypeNotFound =>
+                NotFound($"Nie znaleziono typu łóżka o nazwie '{request.BedType}'."),
+            AssignBedError.NoAvailableBed =>
+                NotFound($"Brak wolnego łóżka typu '{request.BedType}' w oddziale '{request.Ward}' w okresie od {request.From} do {(request.To?.ToString() ?? "bezterminowo")}."),
+            _ =>
+                CreatedAtAction(nameof(GetByPesel), new { pesel }, result.Created)
+        };
+    }
 }
-
-/*
-Przygotuj koncówkę /api/patients odpowiadającą na zapytania HTTP GET. Końcówka powinna 
-zwrócić dane na temat wszystkich obecnych w bazie pacjentach. Dodatkowo powinna ona 
-reagować na opcjonalny parametr żądania “search”, który umożliwia filtrowanie kolekcji 
-wynikowej na podstawie stringa przekazanego w zapytaniu. Filtrowanie kolekcji ma się odbywać 
-poprzez sprawdzanie wartości firstname oraz lastname, w poszukiwaniu pasujących wartości.
-Np. dla rekordów:
-1. FirstName=Jan, LastName=Kowalski
-2. FirstName=Jakub, LastName=Jankowski
-3. FirstName=Joanna, LastName=Doe
-Wysłanie zapytania pod ares /api/patients?search=an powinno zwrócić wszystkie powyższe 
-rekordy.
-Podpowiedź: Do filtrowania wykorzystać instrukcję LIKE oraz wildcardy %.
-Wymagany format odpowiedzi znajdziesz w pliku GET.json
-
-*/

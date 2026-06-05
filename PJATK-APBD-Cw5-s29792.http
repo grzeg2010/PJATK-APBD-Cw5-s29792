@@ -1,6 +1,112 @@
 @PJATK_APBD_Cw5_s29792_HostAddress = http://localhost:5115
+@patientsUrl = {{PJATK_APBD_Cw5_s29792_HostAddress}}/api/patients
 
-GET {{PJATK_APBD_Cw5_s29792_HostAddress}}/weatherforecast/
+### ───────────────────────────────────────────────
+### GET — lista pacjentów (wszyscy)
+GET {{patientsUrl}}
 Accept: application/json
 
-###
+### GET — wyszukiwanie po fragmencie (firstName/lastName zawiera "an")
+GET {{patientsUrl}}?search=an
+Accept: application/json
+
+### GET — wyszukiwanie bez wyników (zwróci pustą listę, nie 404)
+GET {{patientsUrl}}?search=zzzzz
+Accept: application/json
+
+### ───────────────────────────────────────────────
+### GET — pacjent po peselu (OK)
+GET {{patientsUrl}}/90010112345
+Accept: application/json
+
+### GET — pacjent po peselu (404 — nie istnieje)
+GET {{patientsUrl}}/00000000000
+Accept: application/json
+
+### ───────────────────────────────────────────────
+### POST — przypisanie łóżka (OK, zamknięty okres) — Example 1 z POST.json
+POST {{patientsUrl}}/90010112345/bedassignments
+Content-Type: application/json
+
+{
+  "from": "2026-05-20T14:00:00",
+  "to": "2026-05-30T10:00:00",
+  "bedType": "Standard",
+  "ward": "Kardiologia"
+}
+
+### POST — przypisanie łóżka (OK, bezterminowe, brak "to") — Example 2 z POST.json
+POST {{patientsUrl}}/85050567890/bedassignments
+Content-Type: application/json
+
+{
+  "from": "2028-06-01T09:00:00",
+  "bedType": "Standard",
+  "ward": "Kardiologia"
+}
+
+### ───────────────────────────────────────────────
+### POST — 404: pacjent nie istnieje
+POST {{patientsUrl}}/00000000000/bedassignments
+Content-Type: application/json
+
+{
+  "from": "2026-05-20T14:00:00",
+  "to": "2026-05-30T10:00:00",
+  "bedType": "Standard",
+  "ward": "Kardiologia"
+}
+
+### POST — 404: oddział nie istnieje
+POST {{patientsUrl}}/90010112345/bedassignments
+Content-Type: application/json
+
+{
+  "from": "2026-05-20T14:00:00",
+  "to": "2026-05-30T10:00:00",
+  "bedType": "Standard",
+  "ward": "Nieistniejący Oddział"
+}
+
+### POST — 404: typ łóżka nie istnieje
+POST {{patientsUrl}}/90010112345/bedassignments
+Content-Type: application/json
+
+{
+  "from": "2026-05-20T14:00:00",
+  "to": "2026-05-30T10:00:00",
+  "bedType": "Łóżko z masażem",
+  "ward": "Kardiologia"
+}
+
+### POST — 404: brak wolnego łóżka (typ/oddział OK, ale wszystkie zajęte w tym okresie)
+### kolizja z istniejącym przypisaniem z GET.json (bed id=1, 2026-05-01..05)
+POST {{patientsUrl}}/90010112345/bedassignments
+Content-Type: application/json
+
+{
+  "from": "2026-05-02T08:00:00",
+  "to": "2026-05-04T08:00:00",
+  "bedType": "Standard",
+  "ward": "Kardiologia"
+}
+
+### POST — 400: zły zakres dat (to <= from)
+POST {{patientsUrl}}/90010112345/bedassignments
+Content-Type: application/json
+
+{
+  "from": "2026-05-30T10:00:00",
+  "to": "2026-05-20T14:00:00",
+  "bedType": "Standard",
+  "ward": "Kardiologia"
+}
+
+### POST — 400: niepoprawny JSON (brak wymaganego "from")
+POST {{patientsUrl}}/90010112345/bedassignments
+Content-Type: application/json
+
+{
+  "bedType": "Standard",
+  "ward": "Kardiologia"
+}
